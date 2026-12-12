@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "source": "AndriiShramko/shramko-analog-fpv-link",
+  "commit": "09b26e9890ea73e4321f26b0a8c5cd393060c018",
+  "source_path": "demod/data",
+  "license": "CC-BY-4.0",
+  "attribution": "Shramko Analog FPV Link contributors; original recordings, unmodified",
+  "format": "signed little-endian int16, interleaved I/Q by lane",
+  "fixtures": [
+    {
+      "file": "s8_1.iq",
+      "bytes": 671744,
+      "rate_hz": 15360000,
+      "lanes": 1,
+      "sha256": "82f9c2816b8940e61bd66d0e1a69fd787372401de78c3bb3a4083ef8dd67294a",
+      "standard": "NTSC",
+      "continuous": false,
+      "note": "partial field; do not concatenate"
+    },
+    {
+      "file": "s8_6.iq",
+      "bytes": 671744,
+      "rate_hz": 15360000,
+      "lanes": 1,
+      "sha256": "59a3524be2cfd7107796c601502f20543097109a6001db1fc39d680174938173",
+      "standard": "NTSC",
+      "continuous": false,
+      "note": "partial field; do not concatenate"
+    },
+    {
+      "file": "s4_3.iq",
+      "bytes": 671744,
+      "rate_hz": 15360000,
+      "lanes": 1,
+      "sha256": "9ade6407cb44911323b3f8e75b2f1b326bcfca8aea21ea73afded2d0f3ba6f40",
+      "standard": "NTSC",
+      "continuous": false,
+      "note": "overloaded; exclude from timing reference"
+    },
+    {
+      "file": "t_a0c.iq",
+      "bytes": 1310720,
+      "rate_hz": 15360000,
+      "lanes": 2,
+      "sha256": "3ba93ead623bcf0b6cef839375b82c912bc6171369d8f3becaeaca03dfa46e9d",
+      "standard": "NTSC",
+      "continuous": false,
+      "note": "partial field; do not concatenate"
+    },
+    {
+      "file": "b5_0c.iq",
+      "bytes": 1343488,
+      "rate_hz": 30720000,
+      "lanes": 2,
+      "sha256": "8d7856440cec2960630006f1d4cf610a90dfc80fda542e32dcd46b86c7d08221",
+      "standard": "NTSC",
+      "continuous": false,
+      "note": "partial field; do not concatenate"
+    }
+  ]
+}
