@@ -1,0 +1,43 @@
+[submodule "research/upstream/OpenDJI"]
+	path = research/upstream/OpenDJI
+	url = https://github.com/LAP87/OpenDJI.git
+
+[submodule "research/upstream/djAI"]
+	path = research/upstream/djAI
+	url = https://github.com/SkinyShark/djAI.git
+
+[submodule "research/upstream/goggles-v2-analog-sdr"]
+	path = research/upstream/goggles-v2-analog-sdr
+	url = https://github.com/neonlightzz/goggles-v2-analog-sdr.git
+
+[submodule "research/upstream/goggles-bridge"]
+	path = research/upstream/goggles-bridge
+	url = https://github.com/Ammaar-Alam/goggles-bridge.git
+
+[submodule "research/upstream/shramko-goggles-link"]
+	path = research/upstream/shramko-goggles-link
+	url = https://github.com/AndriiShramko/shramko-goggles-link.git
+
+[submodule "research/upstream/shramko-analog-fpv-link"]
+	path = research/upstream/shramko-analog-fpv-link
+	url = https://github.com/AndriiShramko/shramko-analog-fpv-link.git
+
+[submodule "research/upstream/goggles2-android-bridge"]
+	path = research/upstream/goggles2-android-bridge
+	url = https://github.com/devilcg/goggles2-android-bridge.git
+
+[submodule "research/upstream/wtfos"]
+	path = research/upstream/wtfos
+	url = https://github.com/fpv-wtf/wtfos.git
+
+[submodule "research/upstream/toolya"]
+	path = research/upstream/toolya
+	url = https://github.com/grom-labs/toolya.git
+
+[submodule "research/upstream/free-visor-research"]
+	path = research/upstream/free-visor-research
+	url = https://github.com/mojavemesa-lgtm/fuck-visor.git
+
+[submodule "research/upstream/goggles3-analog"]
+	path = research/upstream/goggles3-analog
+	url = https://github.com/juliensnz/goggles3-analog.git

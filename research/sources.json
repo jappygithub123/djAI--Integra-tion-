@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "date": "2026-12-12",
+  "sources": [
+    {
+      "id": "OpenDJI",
+      "path": "research/upstream/OpenDJI",
+      "url": "https://github.com/LAP87/OpenDJI.git",
+      "commit": "aa0a9dd46bb9183986c0ea49fc985afdfff99fea",
+      "reported_license": "MIT",
+      "scope": "G3/N3 radio and SDR",
+      "status": "reference-only"
+    },
+    {
+      "id": "djAI",
+      "path": "research/upstream/djAI",
+      "url": "https://github.com/SkinyShark/djAI.git",
+      "commit": "732f192f01993d1456952cf0c98ae3b27aca5a25",
+      "reported_license": "MIT",
+      "scope": "Baseline of this fork; attribution and future diff reference",
+      "status": "reference-only"
+    },
+    {
+      "id": "goggles-v2-analog-sdr",
+      "path": "research/upstream/goggles-v2-analog-sdr",
+      "url": "https://github.com/neonlightzz/goggles-v2-analog-sdr.git",
+      "commit": "204e5418c62460825339345a696f5aaddae1787d",
+      "reported_license": "MIT",
+      "scope": "Legacy radio research; not ZV900",
+      "status": "reference-only"
+    },
+    {
+      "id": "goggles-bridge",
+      "path": "research/upstream/goggles-bridge",
+      "url": "https://github.com/Ammaar-Alam/goggles-bridge.git",
+      "commit": "f15306426c0ba063daec9acf4dfdcf4538f5be69",
+      "reported_license": "GPL-3.0",
+      "scope": "Stock ZV900/ZV901 USB display",
+      "status": "reference-only"
+    },
+    {
+      "id": "shramko-goggles-link",
+      "path": "research/upstream/shramko-goggles-link",
+      "url": "https://github.com/AndriiShramko/shramko-goggles-link.git",
+      "commit": "5a1ec4819d88f7520b40f46dc26af7bfd0e1ba50",
+      "reported_license": "AGPL-3.0",
+      "scope": "USB display",
+      "status": "reference-only"
+    },
+    {
+      "id": "shramko-analog-fpv-link",
+      "path": "research/upstream/shramko-analog-fpv-link",
+      "url": "https://github.com/AndriiShramko/shramko-analog-fpv-link.git",
+      "commit": "09b26e9890ea73e4321f26b0a8c5cd393060c018",
+      "reported_license": "AGPL-3.0",
+      "scope": "Analog research",
+      "status": "reference-only"
+    },
+    {
+      "id": "goggles2-android-bridge",
+      "path": "research/upstream/goggles2-android-bridge",
+      "url": "https://github.com/devilcg/goggles2-android-bridge.git",
+      "commit": "c8832ef20cc725fd37340fe09a3e55912762e8ec",
+      "reported_license": "GPL-3.0",
+      "scope": "External Android video input",
+      "status": "reference-only"
+    },
+    {
+      "id": "wtfos",
+      "path": "research/upstream/wtfos",
+      "url": "https://github.com/fpv-wtf/wtfos.git",
+      "commit": "f25c7502aeffa7312ca34a48680ac973713567e0",
+      "reported_license": "MIT",
+      "scope": "Legacy mod framework",
+      "status": "reference-only"
+    },
+    {
+      "id": "toolya",
+      "path": "research/upstream/toolya",
+      "url": "https://github.com/grom-labs/toolya.git",
+      "commit": "62ad6ab50431ee711fc8c3356bfe6cfcd58458cf",
+      "reported_license": "AGPL-3.0",
+      "scope": "G3 system diagnostics reference only",
+      "status": "reference-only"
+    },
+    {
+      "id": "free-visor-research",
+      "path": "research/upstream/free-visor-research",
+      "url": "https://github.com/mojavemesa-lgtm/fuck-visor.git",
+      "commit": "8ec6c49e28602724ab22cf16df1bf7c781427e12",
+      "reported_license": "GPL-3.0",
+      "scope": "G3 alternative research",
+      "status": "reference-only"
+    },
+    {
+      "id": "goggles3-analog",
+      "path": "research/upstream/goggles3-analog",
+      "url": "https://github.com/juliensnz/goggles3-analog.git",
+      "commit": "45129c358f4a3e908a0efc7e637a5506f576c60d",
+      "reported_license": "AGPL-3.0",
+      "scope": "External Wi-Fi SDR reference; nested components may differ in license",
+      "status": "reference-only"
+    }
+  ],
+  "references": [
+    {
+      "id": "AnalG3N",
+      "url": "https://codeberg.org/yi5/AnalG3N",
+      "status": "pin pending; Codeberg inaccessible in current session; license to verify"
+    },
+    {
+      "id": "HaloOS",
+      "url": "https://halo.racecopter.io/",
+      "status": "public documentation only; native analog source and license unverified"
+    },
+    {
+      "id": "GxVRX",
+      "url": "https://fpvtopia.com/news/haloos-teases-analog-fpv-mode-for-dji-goggles-2/",
+      "status": "secondary mention; source unverified"
+    },
+    {
+      "id": "fpvOS",
+      "url": "https://intofpv.com/t-dji-goggles-2-are-getting-an-analog-vrx-mod?pid=247861",
+      "status": "DJI-specific project identity unverified; do not conflate with Caddx fpvOS"
+    }
+  ]
+}
