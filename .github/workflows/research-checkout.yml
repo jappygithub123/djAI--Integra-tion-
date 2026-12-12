@@ -1,0 +1,26 @@
+name: Research checkout
+on:
+  push:
+    branches: ['integra/research-v0.1']
+    paths:
+      - '.gitmodules'
+      - 'research/**'
+      - '.github/workflows/research-checkout.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checkout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          submodules: false
+      - name: Validate manifest and gitlinks
+        run: python3 research/verify_checkout.py --metadata-only
+      - name: Fetch pinned references (no builds or device tools)
+        run: git -c protocol.file.allow=never submodule update --init --jobs 4
+      - name: Verify every checked-out revision and license file
+        run: python3 research/verify_checkout.py
