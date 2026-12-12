@@ -1,0 +1,43 @@
+name: Research decoder comparison
+on:
+  push:
+    branches: ['integra/research-v0.1']
+    paths:
+      - 'research/**'
+      - 'sdr/**'
+      - '.github/workflows/research-comparison.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 research/verify_checkout.py --metadata-only
+      - run: git -c protocol.file.allow=never submodule update --init research/upstream/OpenDJI research/upstream/shramko-analog-fpv-link
+      - run: python3 research/lab/verify_fixtures.py
+      - name: Compile independent host binaries
+        run: |
+          gcc -O2 -Wall -Wextra -I sdr research/lab/iq_decode.c sdr/fm_cvbs_demod.c -lm -o /tmp/iq_decode
+          S=research/upstream/shramko-analog-fpv-link/demod
+          gcc -O2 -Wall -Wextra -I "$S/cvbs_snap" "$S/data/decode_data.c" "$S/cvbs_snap/cvbs_snap.c" -lm -o /tmp/snapshot
+          gcc -O3 -Wall -Wextra sdr/fm_cvbs_demod.c sdr/test_fm_cvbs.c -lm -o /tmp/djai_synth
+          O=research/upstream/OpenDJI/sdr
+          gcc -O3 -Wall -Wextra -DODJI_FM_CVBS_TEST "$O/fm_cvbs_demod.c" "$O/test_fm_cvbs.c" -lm -o /tmp/open_synth
+      - name: Generate reproducible NTSC and PAL references
+        run: |
+          mkdir -p /tmp/synthetic /tmp/comparison
+          ODJI_DUMP_IQ16=/tmp/synthetic/ntsc.iq /tmp/djai_synth /tmp/synthetic/ntsc-quad.ppm
+          ODJI_DUMP_PAL_IQ16=/tmp/synthetic/pal.iq ODJI_DUMP_PALREF=/tmp/synthetic/pal-ref.ppm /tmp/open_synth
+      - name: Real-data decoder comparison and synthetic signal stress
+        run: python3 research/lab/compare.py --baseline /tmp/iq_decode --snapshot /tmp/snapshot --synthetic /tmp/synthetic --out /tmp/comparison
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: decoder-comparison
+          path: /tmp/comparison/
+          if-no-files-found: warn
