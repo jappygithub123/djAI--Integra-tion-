@@ -1,0 +1,37 @@
+name: Research IQ replay
+on:
+  push:
+    branches: ['integra/research-v0.1']
+    paths:
+      - 'research/**'
+      - 'sdr/**'
+      - '.github/workflows/research-replay.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 research/verify_checkout.py --metadata-only
+      - run: git -c protocol.file.allow=never submodule update --init research/upstream/shramko-analog-fpv-link
+      - run: python3 research/lab/verify_fixtures.py
+      - name: Compile host adapter
+        run: gcc -O2 -Wall -Wextra -I sdr research/lab/iq_decode.c sdr/fm_cvbs_demod.c -lm -o /tmp/iq_decode
+      - name: Reject invalid input
+        run: |
+          printf x >/tmp/invalid.iq
+          if /tmp/iq_decode /tmp/invalid.iq 15360000 1 0 1024; then exit 1; fi
+          if /tmp/iq_decode /tmp/invalid.iq 15360000 2 2 1024; then exit 1; fi
+      - name: Replay all lanes and check chunk invariance
+        run: python3 research/lab/replay.py --decoder /tmp/iq_decode --output /tmp/replay.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iq-replay-results
+          path: /tmp/replay.json
+          if-no-files-found: warn

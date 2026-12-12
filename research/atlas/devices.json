@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "date": "2026-12-12",
+  "devices": [
+    {
+      "id": "v1",
+      "name": "DJI FPV Goggles V1",
+      "host": "unknown",
+      "rf": "unknown",
+      "firmware_scope": "WTFOS legacy compatibility 01.00.0606/0608; native SDR unverified",
+      "source": "wtfos/README.md",
+      "evidence": "upstream; RF uncertainty as stated",
+      "deployment_authorized": false
+    },
+    {
+      "id": "v2",
+      "name": "DJI FPV Goggles V2",
+      "host": "Cortex-A7 (one core online)",
+      "rf": "exact silicon unknown",
+      "firmware_scope": "gp150_01.00.0606; native analog PoC",
+      "source": "goggles-v2-analog-sdr/docs/FINDINGS.md",
+      "evidence": "upstream; RF uncertainty as stated",
+      "deployment_authorized": false
+    },
+    {
+      "id": "zv900",
+      "name": "DJI Goggles 2",
+      "host": "E3T identity",
+      "rf": "P1 (secondary evidence)",
+      "firmware_scope": "01.11/12/14.00.00 stock USB display; native RF unverified",
+      "source": "goggles-bridge/docs/PROTOCOL.md",
+      "evidence": "upstream; RF uncertainty as stated",
+      "deployment_authorized": false
+    },
+    {
+      "id": "zv901",
+      "name": "DJI Goggles Integra",
+      "host": "E3T identity",
+      "rf": "unknown; P1 hypothesis",
+      "firmware_scope": "01.09.00.00 reported stock USB display; native RF unverified",
+      "source": "shramko-goggles-link/docs/wip/168-integra.md",
+      "evidence": "upstream; RF uncertainty as stated",
+      "deployment_authorized": false
+    },
+    {
+      "id": "zv902",
+      "name": "DJI Goggles 3",
+      "host": "E3T ARM64",
+      "rf": "Sparrow2 (upstream)",
+      "firmware_scope": "01.00.1400 OpenDJI; 01.00.1600 djAI",
+      "source": "OpenDJI/sdr/README.md",
+      "evidence": "upstream; RF uncertainty as stated",
+      "deployment_authorized": false
+    },
+    {
+      "id": "zv300",
+      "name": "DJI Goggles N3",
+      "host": "E3T ARM64",
+      "rf": "Sparrow2 (upstream)",
+      "firmware_scope": "01.00.0900 OpenDJI",
+      "source": "OpenDJI/sdr/README.md",
+      "evidence": "upstream; RF uncertainty as stated",
+      "deployment_authorized": false
+    }
+  ]
+}
