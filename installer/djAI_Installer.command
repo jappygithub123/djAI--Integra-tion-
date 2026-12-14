@@ -21,7 +21,7 @@ done
 if [ -z "$PYBIN" ]; then
   echo "Kein Python mit Tkinter gefunden."
   echo "  macOS (Homebrew):  brew install python-tk"
-  echo "  oder klassisch:    python3 installer/installer.py --menu"
+  echo "  Diagnose im Terminal:    python3 installer/installer.py --status"
   read -r -p "Enter zum Schließen..." _
   exit 1
 fi
@@ -32,3 +32,4 @@ if [ $rc -ne 0 ]; then
   echo ""
   read -r -p "Press Enter to close..." _
 fi
+exit "$rc"

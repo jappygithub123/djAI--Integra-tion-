@@ -1,30 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-djAI Installer — one-window, button-driven front-end for the djAI analog-FPV
-mod on the DJI Goggles 3.
-
-It does not reimplement any install logic: it drives the proven command-line
-installer (installer.py) and the RAM test launcher (sdr/odji_analog_start.sh)
-as subprocesses, streams their output live, and — this is the point — turns
-every situation we hit during development into a plain instruction:
-
-    "click this button", or "unplug/replug the USB-C cable", or "reboot the
-    goggles", and then "try again".
-
-Every known error is mapped to the exact recovery step, so the user only ever
-clicks a button or does one physical action. No terminal, no flags to remember.
-
-Run:            python3 installer/djai_installer.py
-Host self-test: python3 installer/djai_installer.py --demo   (no goggles needed)
-
-Pure Python standard library (Tkinter). No pip packages required for the GUI
-itself. (installer.py may still want pyusb for the first ADB-enable over DUML;
-if it is missing the GUI says so with a one-line fix.)
-"""
-
+"""Integra identification window. The inherited G3 interface is demo-only."""
 import os
 import sys
+if __package__:
+    from . import research_guard as guard
+else:
+    import research_guard as guard
 import threading
 import queue
 import subprocess
@@ -65,8 +47,9 @@ DEMO = "--demo" in sys.argv[1:]
 # the path is computed at runtime (no hard-coded personal paths).
 LOG_PATH = Path.home() / "djAI_installer.log"
 try:
-    _LOGF = open(LOG_PATH, "w", buffering=1)
-    _LOGF.write("# djAI installer log — %s\n"
+    _LOGF = open(LOG_PATH, "a", buffering=1) if DEMO else None
+    if _LOGF:
+        _LOGF.write("# djAI installer log — %s\n"
                 % time.strftime("%Y-%m-%d %H:%M:%S"))
 except Exception:
     _LOGF = None
@@ -89,7 +72,6 @@ os.environ["PATH"] = os.pathsep.join(
 if _deps is not None:
     try:
         _bd = _deps.bin_dir()
-        _bd.mkdir(parents=True, exist_ok=True)
         if str(_bd) not in os.environ.get("PATH", "").split(os.pathsep):
             os.environ["PATH"] = str(_bd) + os.pathsep + os.environ.get("PATH", "")
     except Exception:
@@ -262,51 +244,7 @@ REASSURE = ("usberror", "A brief USB error/reconnect here is NORMAL — "
 PY = sys.executable or "python3"
 
 
-def _pick_usb_py():
-    """installer.py talks to the goggles over libusb/pyusb to enable ADB (the
-    DUML handshake). The python.org framework Python runs this tkinter GUI, but
-    when the app is launched from the Desktop .app (Finder/LaunchServices) its
-    libusb backend fails to come up -- so DUML never runs and the app just waits
-    forever. A Homebrew (or other non-framework) python with pyusb loads libusb
-    reliably in that same context, so run the USB work with it when it's there;
-    fall back to our own interpreter otherwise. Chosen once, at startup."""
-    probe = ("import usb.backend.libusb1 as _l,sys;"
-             "sys.exit(0 if _l.get_backend() else 3)")
-    for cand in ("/opt/homebrew/bin/python3", "/usr/local/bin/python3"):
-        if cand != PY and os.path.exists(cand):
-            try:
-                import subprocess as _sp
-                if _sp.run([cand, "-c", probe], timeout=12,
-                           stdout=_sp.DEVNULL, stderr=_sp.DEVNULL).returncode == 0:
-                    return cand
-            except Exception:
-                pass
-    return PY
-
-
-USB_PY = _pick_usb_py()
-
-
-def _tool_py_cmd():
-    """Command prefix for helper tools that load native extensions (g3_mirror ->
-    PIL). The universal framework python may have been launched under Rosetta
-    (x86_64) from the Desktop .app, and would then inherit x86_64 and fail to
-    import an arm64-only PIL. Force the Mac's NATIVE arch so the tool runs it.
-    hw.optional.arm64 is 1 on Apple Silicon even under Rosetta, so this is right
-    regardless of how the GUI itself was launched."""
-    if sys.platform != "darwin":
-        return PY
-    try:
-        import subprocess as _sp
-        if _sp.run(["sysctl", "-n", "hw.optional.arm64"], timeout=3,
-                   capture_output=True, text=True).stdout.strip() == "1":
-            return "arch -arm64 " + PY
-    except Exception:
-        pass
-    return PY
-
-
-TOOLPY_CMD = _tool_py_cmd()
+USB_PY = TOOLPY_CMD = PY
 
 # Frozen bundle: there is no external python. Re-invoke our own binary as the
 # interpreter (djai_app.py's --run-py), which carries pyusb/libusb + PIL. This
@@ -377,61 +315,6 @@ ENSURE_READY = (
     'echo "[i] djAI active (permissive) - continuing."'
 )
 
-# Install FROM main: the app and the on-goggles code are separate. The install
-# buttons don't install whatever branch the app happens to run on -- they fetch
-# the published goggles code from the repo's main branch (SkinyShark/djAI) and
-# install THAT, so users always get the stable, latest stack. The ref is
-# overridable with DJAI_REF for testing (e.g. DJAI_REF=HEAD or origin/develop).
-# git fetch/archive run in the app's repo (cwd); then we install from a temp
-# checkout of that ref. {PY} is substituted to the libusb python at runtime.
-def STAGE_FROM_MAIN(run_cmd):
-    return (
-        'set -e; '
-        # Test build (installer/.use_bundle present -> DJAI_REPO_ONLY=1): run the
-        # goggles code shipped in the app, so a local build tests local changes
-        # without going through main. Production builds skip this and fetch main.
-        'if [ "$DJAI_REPO_ONLY" = 1 ] && [ -f "$DJAI_REPO/installer/installer.py" ]; then '
-        'echo "[i] TEST build: using the goggles code bundled in the app"; '
-        'cd "$DJAI_REPO"; ' + run_cmd + '; exit $?; fi; '
-        'STAGE="$(mktemp -d)/djai"; mkdir -p "$STAGE"; OK=0; '
-        # Default branch: a test build can bake installer/.stage_branch (e.g.
-        # "develop") so the app pulls the goggles code from that branch instead
-        # of main, without the user setting any env var. Production (main) builds
-        # ship no marker -> DEFBR=main. DJAI_REF/DJAI_BRANCH still override.
-        'DEFBR="$(cat "$DJAI_REPO/installer/.stage_branch" 2>/dev/null || echo main)"; '
-        # Developer / source checkout: use git (fast, offline-capable, any ref).
-        'if git rev-parse --git-dir >/dev/null 2>&1; then '
-        'REF="${DJAI_REF:-origin/$DEFBR}"; '
-        'echo "[i] getting the goggles code ($REF) from the repo..."; '
-        'git fetch origin >/dev/null 2>&1 || echo "[i] fetch skipped - using cached $REF"; '
-        'if git rev-parse --verify "$REF^{commit}" >/dev/null 2>&1 && '
-        'git archive "$REF" | tar -x -C "$STAGE"; then '
-        'echo "[i] using $REF @ $(git rev-parse --short "$REF")"; OK=1; fi; '
-        # Bundled / turnkey app (no git repo): download the branch tarball.
-        'else BR="${DJAI_BRANCH:-$DEFBR}"; '
-        'echo "[i] downloading the latest goggles code ($BR) from GitHub..."; '
-        'curl -fsSL "https://codeload.github.com/SkinyShark/djAI/tar.gz/refs/heads/$BR" '
-        '| tar -xz -C "$STAGE" --strip-components=1 && OK=1; '
-        'fi; '
-        # Use the fetched copy; else fall back to the code shipped in the app
-        # (DJAI_REPO) so install still works offline / if GitHub is unreachable.
-        'if [ "$OK" = 1 ]; then cd "$STAGE"; '
-        # The GitHub tarball carries source + scripts but NOT the compiled build
-        # outputs (gitignored): SDR binaries (sdr/s2_*, libodji_boot.so) and the
-        # UI mods (mods/build/*.so). Overlay the matching artifacts the app ships
-        # for any that the download didn't provide.
-        'if [ -n "$DJAI_REPO" ]; then for d in sdr mods/build; do '
-        '[ -d "$DJAI_REPO/$d" ] || continue; mkdir -p "$d"; '
-        'for f in "$DJAI_REPO/$d"/*; do [ -f "$f" ] || continue; '
-        'b="$d/$(basename "$f")"; [ -e "$b" ] || cp "$f" "$b"; done; done; fi; '
-        'elif [ -n "$DJAI_REPO" ] && [ -f "$DJAI_REPO/installer/installer.py" ]; then '
-        'echo "[i] GitHub unreachable - using the goggles code bundled in the app."; '
-        'cd "$DJAI_REPO"; '
-        'else echo "[djai-stage-failed] could not get the goggles code (and none bundled)"; '
-        'exit 9; fi; ' + run_cmd
-    )
-
-
 STEPS = {
     "auto_connect": {
         "label": "▶  Start analog (guided)  —  djAI onto the goggles",
@@ -446,12 +329,12 @@ STEPS = {
             'adb reconnect >/dev/null 2>&1; sleep 1; '
             'if [ "$(adb get-state 2>/dev/null)" = "device" ]; then '
             'echo "[i] ADB still up after permissive - starting djAI directly '
-            '(no replug needed)."; /bin/sh sdr/odji_analog_start.sh; '
+            '(no replug needed)."; /bin/bash sdr/odji_analog_start.sh || exit $?; '
             'echo "[djai-active-now]"; '
             'else echo "[need-replug] ADB dropped after permissive - '
             'one USB replug needed."; fi',
         ],
-        "success": ["permissive"],
+        "success": ["[need-replug]"],
         "on_success": card(
             "ADB dropped after permissive — one replug needed",
             ["On these goggles the USB connection \"sticks\" once after this",
@@ -466,9 +349,9 @@ STEPS = {
         "label": "(internal) djAI into RAM after replug",
         "seq": [
             "perl -e 'alarm 130; exec @ARGV' {PY} installer/installer.py --status --yes",
-            "/bin/sh sdr/odji_analog_start.sh",
+            "/bin/bash sdr/odji_analog_start.sh",
         ],
-        "success": ["session ready", "ready"],
+        "success": ["standalone session ready"],
         "on_success": card(
             "djAI is running (RAM)",
             ["Rename, player + gallery are now on the goggles — RAM-only,",
@@ -492,8 +375,8 @@ STEPS = {
     "ramtest": {
         "label": "2  Test analog  (RAM, no reboot)",
         "desc":  "Load djAI into RAM only. Nothing is written permanently.",
-        "shell": STAGE_FROM_MAIN("exec /bin/sh sdr/odji_analog_start.sh"),
-        "success": ["session ready", "ready"],
+        "shell": "exec /bin/bash sdr/odji_analog_start.sh",
+        "success": ["standalone session ready"],
         "on_success": card(
             "djAI is running (RAM)",
             ["On the goggles, open the normal DJI menu (top) and go to",
@@ -508,7 +391,7 @@ STEPS = {
     "install": {
         "label": "3  Install djAI  (permanent)",
         "desc":  "Write permanently to /vendor. Survives a restart.",
-        "shell": STAGE_FROM_MAIN("exec {PY} installer/installer.py --yes"),
+        "shell": "exec {PY} installer/installer.py --yes",
         "success": ["installation complete", "installed", "success"],
         "on_success": card(
             "Installed — now restart",
@@ -536,7 +419,7 @@ STEPS = {
     "uninstall": {
         "label": "Uninstall  (100% stock)",
         "desc":  "Remove djAI, restore the original /vendor.",
-        "shell": STAGE_FROM_MAIN("exec {PY} installer/installer.py --uninstall --yes"),
+        "shell": "exec {PY} installer/installer.py --uninstall --yes",
         "success": ["stock", "restored", "uninstall", "complete"],
         "on_success": card(
             "Uninstalled — restart",
@@ -736,6 +619,7 @@ DEMO_SEQUENCES = {
         "[ok] ADB root shell active!",
         "[i] SELinux permissive via toolya ...",
         "SELinux: Permissive",
+        "[need-replug]",
     ],
     "auto_deploy": [
         "[i] ADB re-check after replug ...",
@@ -774,13 +658,13 @@ def classify(step_key, output, rc=0):
     for pat, c in ERROR_PATTERNS:
         if pat in low:
             return (False, c)
+    if rc != 0:
+        return (False, GENERIC_FAIL)
     step = STEPS.get(step_key, {})
     if step.get("trust_rc"):
         # Tools with little parseable output (ffplay window, ffmpeg+push):
         # trust the exit code once no known error pattern matched.
-        if rc == 0:
-            return (True, step.get("on_success"))
-        return (False, GENERIC_FAIL)
+        return (True, step.get("on_success"))
     markers = step.get("success", [])
     if any(m in low for m in markers):
         return (True, step.get("on_success"))
@@ -788,7 +672,15 @@ def classify(step_key, output, rc=0):
     return (False, GENERIC_FAIL)
 
 
+def activation_confirmed(output, rc):
+    return (rc == 0 and "[djai-active-now]" in output.splitlines()
+            and "standalone session ready" in output.lower()
+            and not any(p in output.lower() for p, _ in ERROR_PATTERNS))
+
+
 def build_gui():
+    if not DEMO:
+        return research_window()
     import tkinter as tk
     from tkinter import font as tkfont
 
@@ -1252,13 +1144,6 @@ def build_gui():
         return shutil.which("toolya") or ""
     toolya_path = resolve_toolya()
     run_env = dict(os.environ)
-    # The goggles code shipped inside the app (bundle) / repo (dev): STAGE_FROM_MAIN
-    # falls back to it when GitHub can't be reached.
-    run_env["DJAI_REPO"] = str(REPO)
-    # Test builds carry installer/.use_bundle -> run the bundled goggles code
-    # directly instead of downloading main (tests local changes before they ship).
-    if (HERE / ".use_bundle").exists():
-        run_env["DJAI_REPO_ONLY"] = "1"
     if toolya_path:
         run_env["ODJI_TOOLYA"] = toolya_path
     # Extra safety for libusb discovery (used if USB_PY falls back to the
@@ -1587,7 +1472,10 @@ def build_gui():
         set_buttons_enabled(True)
         output = "\n".join(running["buf"])
         step_key = running["step"]
-        update_chips_from(output)
+        if returncode == 0:
+            update_chips_from(output)
+        elif step_key in ("auto_connect", "auto_deploy"):
+            running["resume"] = None
         # ---- Readiness gate -------------------------------------------------
         # A feature's preflight reported djAI isn't active yet (goggles are stock
         # after a reboot). Don't fail: run the guided activation now, then come
@@ -1605,7 +1493,7 @@ def build_gui():
         # auto_connect found ADB still alive after permissive and started djAI
         # directly. No replug, no second DUML handshake -> continue straight on.
         if (step_key == "auto_connect" and not running.get("stopped")
-                and "[djai-active-now]" in output):
+                and activation_confirmed(output, returncode)):
             done = card(
                 "djAI is running",
                 ["djAI is active on the goggles — no replug was needed.",
@@ -1647,11 +1535,8 @@ def build_gui():
                     color=C_WARN, buttons=(("Try again", "retry"),
                                            ("OK", "dismiss"))))
             return
-        if not ok and c is GENERIC_FAIL and (running.get("stopped")
-                                             or step.get("end_is_success")):
-            # Intentional Stop of a stream step, or a stream whose only real
-            # failures are the start-time checks (already surfaced by classify):
-            # a non-zero exit just means the stream ended -> success.
+        if not ok and c is GENERIC_FAIL and running.get("stopped") and step.get("end_is_success"):
+            # Only an intentional stop can turn a stream exit into success.
             ok, c = True, step.get("on_success")
         # ---- Continue to the originally requested feature after activation ---
         if step_key == "auto_deploy" and ok and running.get("resume"):
@@ -1718,6 +1603,8 @@ def build_gui():
 
     # ---- card button actions ---------------------------------------------
     def _install_winusb_driver():
+        if DEMO:
+            return
         """Windows only: auto-install the WinUSB driver on the goggles' DUML
         interface (2ca3:0020, MI_04) via the bundled wdi-simple.exe, elevated
         through one UAC prompt -- so the user never needs Zadig. No-op and
@@ -1777,108 +1664,54 @@ def build_gui():
             "standard paths; if a step fails, install adb "
             "(Android platform-tools).", "warn")
 
-    # ---- live USB/ADB connection watch -----------------------------------
-    # So the app notices on its own when the goggles are unplugged or plugged
-    # back in -- without the user running anything. Three states:
-    #   device  = on ADB (connected)
-    #   present = physically on USB but ADB not enabled (e.g. just replugged,
-    #             still in DUML mode)
-    #   absent  = not on USB at all
-    conn_state = {"v": None}
-
-    def _conn_poll():
-        if DEMO or running["flag"]:          # a running step owns the link
-            root.after(2500, _conn_poll); return
-
-        def _apply(now):
-            prev = conn_state["v"]
-            if now == prev:
-                return
-            conn_state["v"] = now
-            if now == "device":
-                set_chip("adb", "ADB: connected", C_OK)
-                log("✓ goggles connected", "ok")
-                show_card(card(
-                    "Goggles connected",
-                    ["ADB root is active — the goggles are ready.",
-                     "Click a feature; djAI starts by itself if needed."],
-                    color=C_OK, buttons=(("OK", "dismiss"),), icon="✓"))
-            elif now == "present":
-                set_chip("adb", "ADB: connecting…", C_WARN)
-                if prev == "device":
-                    log("⚠ link dropped — reconnecting automatically…", "warn")
-                else:
-                    log("• goggles detected — connecting automatically…", "info")
-                # Auto-connect: enable ADB by itself (no button needed). A small
-                # cooldown keeps a failing attempt from hammering the USB; it then
-                # retries on the next replug, or when a feature is clicked.
-                if (not running["flag"]
-                        and time.time() - conn_state.get("last_auto", 0) > 12):
-                    conn_state["last_auto"] = time.time()
-                    root.after(300, lambda: run_step("status"))
-            else:  # absent
-                set_chip("adb", "ADB: disconnected", C_ERR)
-                if prev is not None:
-                    log("⚠ goggles unplugged", "warn")
-                    show_card(card(
-                        "Goggles disconnected",
-                        ["The goggles were unplugged / lost over USB.",
-                         "Plug the USB-C cable back in — the app will notice."],
-                        color=C_WARN, buttons=(("OK", "dismiss"),), icon="⚠"))
-
-        def _check():
-            try:
-                r = subprocess.run(["adb", "get-state"], capture_output=True,
-                                   text=True, timeout=4, env=run_env)
-                adb_state = (r.stdout or "").strip()
-            except Exception:
-                adb_state = ""
-            if adb_state == "device":
-                now = "device"
-            else:
-                try:
-                    g = subprocess.run(["ioreg", "-p", "IOUSB", "-l", "-w", "0"],
-                                       capture_output=True, text=True, timeout=4)
-                    now = "present" if "Goggles3" in (g.stdout or "") else "absent"
-                except Exception:
-                    now = "absent"
-            root.after(0, lambda: _apply(now))
-
-        threading.Thread(target=_check, daemon=True).start()
-        root.after(2500, _conn_poll)
-
+    # Demo steps have no live devices, subprocesses or ADB forwards to clean up.
     root.after(120, pump)
     bar_tick()
-    root.after(1500, _conn_poll)
-
-    def on_close():
-        # Closing the app must not leave video leftovers behind: stop a running
-        # step's process group, then sweep this app's own video helpers and drop
-        # its adb forwards. (A fresh launch's pre_clean also sweeps, so leftovers
-        # can neither linger past close nor pile up across runs.)
-        try:
-            proc = running.get("proc")
-            if proc and proc.poll() is None:
-                import signal
-                os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
-        except Exception:
-            pass
-        try:
-            subprocess.run(
-                'pkill -f "g3_mirror.py"; pkill -f "ffplay -hide_banner"; '
-                'pkill -f "ep_send.py"; pkill -f "eyepiece_start.sh"; '
-                'pkill -f "ffmpeg -hide_banner -loglevel error -f avfoundation"; '
-                'adb forward --remove-all',
-                shell=True, timeout=5, env=run_env,
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except Exception:
-            pass
-        try:
-            root.destroy()
-        except Exception:
-            pass
+    on_close = root.destroy
 
     root.protocol("WM_DELETE_WINDOW", on_close)
+    return root
+
+
+def research_window():
+    import tkinter as tk
+    from tkinter import ttk
+    root = tk.Tk()
+    root.title("Integra Research · 0.5.1")
+    body = ttk.Frame(root, padding=24)
+    body.pack(fill="both", expand=True)
+    ttk.Label(body, text="Goggles Integra", font=("TkDefaultFont", 20, "bold")).pack(anchor="w")
+    ttk.Label(body, text="Read-only identification  /  Device changes disabled").pack(anchor="w", pady=6)
+    result = tk.StringVar(value="Requires one already authorized ADB connection.")
+    ttk.Label(body, textvariable=result, wraplength=410).pack(anchor="w", pady=14)
+    messages = queue.Queue()
+
+    def check():
+        try:
+            adb = shutil.which("adb")
+            message = guard.identify(adb).describe() if adb else "ADB unavailable."
+        except guard.Refused as exc:
+            message = str(exc)
+        except Exception:
+            message = "Identification failed."
+        messages.put(message)
+
+    def poll():
+        try:
+            result.set(messages.get_nowait())
+        except queue.Empty:
+            root.after(100, poll)
+            return
+        button.configure(state="normal")
+
+    def start():
+        button.configure(state="disabled")
+        result.set("Reading model and firmware…")
+        threading.Thread(target=check, daemon=True).start()
+        poll()
+
+    button = ttk.Button(body, text="Read model and firmware", command=start)
+    button.pack(anchor="w")
     return root
 
 
@@ -1892,7 +1725,7 @@ def main():
             "  Debian/Ubuntu:            sudo apt install python3-tk\n"
             "  Fedora:                   sudo dnf install python3-tkinter\n"
             "Or use the classic installer: "
-            "python3 installer/installer.py --menu\n\n")
+            "python3 installer/installer.py --status\n\n")
         return 2
     build_gui().mainloop()
     return 0

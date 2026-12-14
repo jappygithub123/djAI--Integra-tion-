@@ -20,6 +20,11 @@
 # Optional env:
 #   ADB="adb -t <id>"   Select specific ADB transport
 
+# The research branch has no qualified deployment target. Refuse all modes
+# before contacting ADB, including stop, which also changes hardware state.
+echo "Integra research: RAM launcher disabled. Use installer/installer.py --status." >&2
+exit 4
+
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"

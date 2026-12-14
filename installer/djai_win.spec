@@ -1,14 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller spec for the djAI turnkey app (Windows, x86_64).
-
-Windows sibling of djai.spec. Builds a self-contained onedir app
-(dist/djAI/djAI.exe) with its own Python + tkinter + PIL + pyusb + certifi,
-the PC-side scripts (tools/), the GUI assets, and libusb-1.0.dll for the DUML
-USB path. Helper binaries (adb.exe, ...) are downloaded + SHA-256-verified on
-first use (installer/deps.py).
-
-Build (on Windows):  pyinstaller --clean --noconfirm installer/djai_win.spec
-"""
+"""Package only the read-only research UI and demo assets."""
 import os
 from pathlib import Path
 
@@ -24,7 +15,7 @@ def collect(src_rel, dest_prefix):
         dirs[:] = [d for d in dirs
                    if d not in ("__pycache__", "bin", ".git")]
         for f in files:
-            if f.endswith((".pyc", ".pyo")) or f == ".DS_Store":
+            if f.endswith((".pyc", ".pyo", ".exe")) or f == ".DS_Store":
                 continue
             full = Path(root) / f
             rel = full.relative_to(base)
@@ -33,64 +24,16 @@ def collect(src_rel, dest_prefix):
     return out
 
 
-datas = collect("tools", "tools") + collect("installer/assets", "installer/assets")
-# On-goggles code: auto_connect runs installer.py from the app directly, and
-# STAGE_FROM_MAIN falls back to these when GitHub is unreachable.
-datas += [(str(REPO / "installer" / "installer.py"), "installer")]
-datas += collect("installer/payload", "installer/payload")
-datas += collect("sdr", "sdr")
-datas += collect("mods", "mods")
-# AGPL: if a toolya binary is ever shipped, its LICENSE/NOTICE must ride along.
-datas += collect("installer/licenses", "installer/licenses")
-
-# TEST builds can bake installer/.stage_branch so the app pulls the goggles code
-# from that branch (e.g. develop) instead of main -- for a private test .exe.
-# Production (main) builds leave DJAI_STAGE_BRANCH unset -> no marker -> main.
-_stage_branch = os.environ.get("DJAI_STAGE_BRANCH", "").strip()
-if _stage_branch:
-    import tempfile as _tf
-    _sbm = os.path.join(_tf.mkdtemp(), ".stage_branch")
-    open(_sbm, "w").write(_stage_branch + "\n")
-    datas.append((_sbm, "installer"))       # -> _MEIPASS/installer/.stage_branch
-    print("djai_win.spec: stage branch =", _stage_branch)
-
-# ---- libusb-1.0.dll (DUML USB backend for pyusb) ---------------------------
-# Best-effort: prefer an explicit path (CI sets DJAI_LIBUSB_DLL), else the
-# libusb-package wheel's bundled dll. The build still succeeds without it; the
-# USB-enable step just can't run until the dll is present.
+# Research builds do not ship device tools, drivers or firmware payloads.
+datas = collect("installer/assets", "installer/assets")
 binaries = []
-_dll = os.environ.get("DJAI_LIBUSB_DLL", "")
-if _dll and os.path.exists(_dll):
-    binaries.append((_dll, "."))
-else:
-    try:
-        import libusb_package
-        for _p in Path(libusb_package.__file__).parent.rglob("libusb-1.0.dll"):
-            binaries.append((str(_p), "."))
-            break
-    except Exception:
-        pass
 
 a = Analysis(
     ["djai_app.py"],
     pathex=[str(SPEC_DIR)],          # find djai_installer, deps
     binaries=binaries,
     datas=datas,
-    hiddenimports=[
-        "usb.backend.libusb1", "usb.backend.libusb0", "usb.backend.openusb",
-        "PIL._tkinter_finder", "PIL.Image", "PIL.ImageTk", "PIL.ImageDraw",
-        "PIL.ImageFont", "certifi",
-        # Modules the --run-py scripts import but the GUI itself doesn't (they
-        # run as data, so their imports aren't analysed). Unix-only modules
-        # (termios/tty/fcntl/pty) are omitted: the scripts guard them behind
-        # platform.system() != "Windows" and never import them here.
-        "json", "argparse", "binascii", "collections", "ctypes",
-        "ctypes.wintypes", "dataclasses", "datetime", "hashlib", "importlib",
-        "importlib.util", "io", "platform", "re", "select", "signal", "socket",
-        "struct", "webbrowser", "http", "http.server", "urllib",
-        "urllib.request", "urllib.parse", "urllib.error", "array", "ipaddress",
-        "secrets", "winreg",
-    ],
+    hiddenimports=["research_guard"],
     hookspath=[], runtime_hooks=[], excludes=["numpy", "pytest"],
     noarchive=False,
 )
