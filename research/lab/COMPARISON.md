@@ -1,9 +1,24 @@
-# Decoder comparison and signal simulation v0.4.1–0.4.2
+# Offline picture checks · 0.5.1
 
-Independent host binaries only: existing djAI decoder and pinned Shramko AGPL snapshot executable; not linked together. OpenDJI host tests generate PAL reference and I/Q, baseline djAI host tests generate NTSC reference and I/Q. No device I/O, no transmitter, no firmware hooks, no release binaries. License provenance for the existing djAI baseline remains a release blocker.
+The [comparison workflow](../../.github/workflows/research-comparison.yml) builds separate host binaries. djAI generates the NTSC reference and OpenDJI generates PAL. The independent Shramko snapshot decoder runs on the real recordings. Reports contain images and JSON. No decoder binaries are published.
 
-Real data: seven individual receive lanes plus four dual-lane MRC/diversity snapshot experiments. Each file/mode is independent. djAI compares exact RGB raster and counters at two chunk sizes. Snapshot exports grayscale plus pulse/row coverage. Do not equate H-sync counts with rendered rows. No real-data reference image, no full-field or real PAL claim.
+## Local measurements on 2026-12-14
 
-Synthetic: NTSC and PAL, original plus deterministic added AWGN (20/10 dB relative to already noisy signal) and zero-signal mutes of 1/4/6 ms (not dropped samples). Fixed geometry luma PSNR and chroma-error proxy relative to generated reference. Metrics are diagnostic; no quality threshold for stressed cases yet. Neither host CPU nor source signal duration is optical latency. Existing synthetic upstream suites gate generation. PNGs and JSON reports in CI artifact; raw IQ and binaries not uploaded.
+| Case | Previous adapter | 0.5.1 |
+|---|---:|---:|
+| s8_1, horizontal sync events | 9 | 170 |
+| s8_1, rows with visible contrast | 0 | 139 |
+| 50 ms all-zero NTSC, field events | 4 | 0 |
+| 50 ms all-zero NTSC, vertical sync events | 5 | 0 |
+| NTSC original, end-raster luma PSNR | 22.93 dB | 22.93 dB |
+| NTSC 4 ms mute, end-raster luma PSNR | 7.15 dB | 22.93 dB |
+| NTSC 6 ms mute, end-raster luma PSNR | 7.64 dB | 22.93 dB |
+| PAL original, end-raster luma PSNR | 19.65 dB | 19.65 dB |
 
-Next: inspect images, calibrate quality thresholds; implement explicit discontinuity contract and recovery tests; add actual PAL recording if available; hardware evidence gate remains ZV900/ZV901 radio identity and transport.
+The audit counted two rows with any nonzero pixel in the old s8_1 image. Neither row reached the new contrast threshold. These real recordings cover only parts of fields and have no ground-truth reference image.
+
+## Limits
+
+Runs of at least 16 consecutive complex zeros are treated as sampled mutes. The adapter advances line timing without inferring sync from silence. At half a nominal field it resets the decoder. This applies only to the host IQ adapter. A missing block or noisy RF loss requires a separate test. The synthetic pattern repeats, so the final raster cannot measure recovery time or confirm that every intervening field was fresh.
+
+The twelve synthetic cases cover both standards, original signal, deterministic additional noise at 20 and 10 dB, and 1, 4 and 6 ms mutes. [Quality thresholds](quality.py) are conservative regression limits for these particular fixtures. PAL colour fidelity remains limited. Real PAL samples, explicit gap timestamps, changing test patterns and optical latency measurements are still missing.

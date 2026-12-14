@@ -42,3 +42,7 @@ Free Visor README explicitly attributes AnalG3N v9.1 as GPL-3.0-or-later, older 
 - v0.3: hardware/firmware atlas with evidence grade; source or physical confirmation of RF silicon and transport for each ZV900/ZV901.
 - v0.4: independent offline format adapter and comparative metrics (sync/line coverage, chroma, gaps, runtime) with real and synthetic inputs. Avoid mixing license domains.
 - v0.5: controlled bench only after identity, recovery and RX-only review. Do not equate any current result with flight readiness.
+
+## Follow-up · 2026-12-14
+
+The Git history contains the v9.1 ancestor [727a17f](https://github.com/jappygithub123/djAI--Integra-tion-/tree/727a17f4c832865f65dd27ced2cec5f99b43b50b). Its LICENSE and README both identify MIT. This primary snapshot qualifies the conflicting third-party statement above. Later file changes, bundled binaries and third-party notices still need separate provenance checks before redistribution.

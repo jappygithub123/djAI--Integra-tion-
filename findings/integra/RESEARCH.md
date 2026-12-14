@@ -1,3 +1,5 @@
+> **0.5.1 update** · The inherited G3 installer and RAM actions below are blocked in this research branch. See [current changes](../../research/CHANGELOG.md). Hardware assumptions remain unverified.
+
 # Integra research v0.1 — 2026-12-12
 
 Status: research only; no Integra RF, root, or device deployment support. Preserve main and upstream attribution. Do not execute G3/N3 scripts on ZV901.

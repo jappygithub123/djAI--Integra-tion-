@@ -4,6 +4,7 @@ on:
     branches: ['integra/research-v0.1']
     paths:
       - 'research/**'
+      - '.gitmodules'
       - 'sdr/**'
       - '.github/workflows/research-comparison.yml'
   workflow_dispatch:

@@ -28,3 +28,7 @@ git submodule update --init --jobs 4
 python3 research/verify_checkout.py
 ```
 Do not use --remote; do not run any upstream device tools. For a fresh checkout, use git clone --branch integra/research-v0.1 followed by the commands above. A clean research base is not a supported Integra analog runtime.
+
+## Verification update · 2026-12-14
+
+All eleven pinned checkouts passed local revision, worktree and root-license checks. The lab tests only require the Shramko Analog FPV Link and OpenDJI checkouts.

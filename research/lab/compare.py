@@ -12,7 +12,10 @@ import re
 import struct
 import subprocess
 import sys
+import tempfile
 import zlib
+
+from quality import check_real, check_synthetic, measure_rows, require_inventory
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[1]
@@ -36,10 +39,14 @@ def invoke(cmd,env=None):
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 def decode(binary,source,rate,lanes,lane,chunk,std,out):
+    out.unlink(missing_ok=True)
     r=json.loads(invoke([binary,source,rate,lanes,lane,chunk,std,out]))
     if r["samples"]!=source.stat().st_size//(4*lanes): raise ValueError("Sample count mismatch")
     im=read_pnm(out)
     if im[:3]!=(640,288 if std=="PAL" else 240,3): raise ValueError("Wrong baseline raster")
+    observed = measure_rows(im)
+    if observed != r.get("contrast_rows"):
+        raise ValueError("Contrast count missing or inconsistent with exported pixels")
     r["image_sha256"]=digest(out)
     return r
 def ref_crop(path,w,h):
@@ -82,6 +89,22 @@ def stress(source,target,mode,rate):
     if sys.byteorder!="little":v.byteswap()
     target.write_bytes(v.tobytes())
     return clips
+def verified_pair(binary, source, fixture, lane, directory):
+    images = [directory / f"{source.stem}-rx{lane}-{chunk}.ppm" for chunk in (1024, 8192)]
+    try:
+        runs = [decode(binary, source, fixture["rate_hz"], fixture["lanes"], lane,
+                       chunk, fixture["standard"], dst)
+                for chunk, dst in zip((1024, 8192), images)]
+        a, b = runs
+        if {k:v for k,v in a.items() if k != "cpu_ms"} != {k:v for k,v in b.items() if k != "cpu_ms"}:
+            raise ValueError(f"Chunk raster/counter mismatch {source.name} lane {lane}")
+        verdict = check_real(source.name, lane, a)
+        return runs, read_pnm(images[0]), verdict
+    finally:
+        for path in images:
+            path.unlink(missing_ok=True)
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--baseline",required=True,type=Path)
@@ -92,6 +115,7 @@ def main():
     out=args.out;out.mkdir(parents=True,exist_ok=True)
     m=json.loads((HERE/"fixtures.json").read_text())
     base=ROOT/"research/upstream/shramko-analog-fpv-link"/m["source_path"]
+    require_inventory(m["fixtures"])
     rows=[];synthetic=[]
     for f in m["fixtures"]:
         src=base/f["file"]
@@ -99,12 +123,10 @@ def main():
         stem=src.stem
         for lane in range(f["lanes"]):
             key=f"{stem}-rx{lane}"
-            a=out/f"{key}-djai.ppm"; b=out/f"{key}-djai-alt.ppm"
-            ra=decode(args.baseline,src,f["rate_hz"],f["lanes"],lane,1024,"NTSC",a)
-            rb=decode(args.baseline,src,f["rate_hz"],f["lanes"],lane,8192,"NTSC",b)
-            if any(ra[k]!=rb[k] for k in ra if k!="cpu_ms"):raise ValueError(f"Chunk raster/counter mismatch {key}")
-            png(out/f"{key}-djai.png",read_pnm(a));a.unlink();b.unlink()
-            rows.append({"capture":stem,"mode":str(lane),"decoder":"djai","metrics":ra,"chunk_image_equal":True})
+            runs, im, verdict = verified_pair(args.baseline, src, f, lane, out)
+            png(out/f"{key}-djai.png", im)
+            rows.append({"capture":stem,"mode":str(lane),"decoder":"djai","metrics":runs[0],
+                         "chunk_image_equal":True, "quality":verdict})
         for mode in (["0","1","mrc","div"] if f["lanes"]==2 else ["0"]):
             dst=out/f"{stem}-{mode}-snapshot.pgm"
             log=invoke([args.snapshot,dst,src,"pair" if f["lanes"]==2 else "single"],env=dict(os.environ,LANE=mode,FS_AUTO="1"))
@@ -114,21 +136,28 @@ def main():
             fs,hs,vref,lines,rej=map(int,match.groups());n,h=map(int,filled.groups())
             im=read_pnm(dst)
             if im[:3]!=(640,h,1) or not 0<=n<=h:raise ValueError("Bad snapshot raster")
+            if n and fs != f["rate_hz"]:
+                raise ValueError(f"Snapshot rate mismatch on active rows: {stem} {mode}")
+            if stem in ("s8_1","s8_6") and (n < 120 or max(im[3])-min(im[3]) < 24):
+                raise ValueError(f"Blank or incomplete reference decoder output: {stem}")
             png(dst.with_suffix(".png"),im);dst.unlink()
             rows.append({"capture":stem,"mode":mode,"decoder":"shramko_snapshot","metrics":{"detected_rate_hz":fs,"rate_matches_metadata":fs==f["rate_hz"],"h_pulses":hs,"vref":vref,"lines_written":lines,"lines_rejected":rej,"unique_rows":n,"field_rows":h}})
-    for std in ("NTSC","PAL"):
-        src=args.synthetic/f"{std.lower()}.iq"
-        ref=ref_crop(args.synthetic/("ntsc-quad.ppm" if std=="NTSC" else "pal-ref.ppm"),640,240 if std=="NTSC" else 288)
-        png(out/f"{std.lower()}-reference.png",ref)
-        for mode in ("original","awgn20","awgn10","mute1","mute4","mute6"):
-            tmp=args.synthetic/"stress.iq"
-            clips=stress(src,tmp,mode,15360000)
-            dst=out/f"{std.lower()}-{mode}.ppm"
-            r=decode(args.baseline,tmp,15360000,1,0,8192,std,dst)
-            im=read_pnm(dst);r.update(score(ref,im))
-            png(dst.with_suffix(".png"),im);dst.unlink();tmp.unlink()
-            synthetic.append({"standard":std,"case":mode,"added_noise_clipped_values":clips,"metrics":r})
-    report={"schema":1,"real_capture_source":m["source"],"source_commit":m["commit"],"capture_license":m["license"],"attribution":m["attribution"],"real":rows,"synthetic":synthetic,"limitations":"Real inputs are partial fields, no pixel ground truth. Snapshot grayscale and baseline RGB have different row counters; no direct PSNR or quality ranking. Synthetic added AWGN is relative to already noisy input, mute preserves timing and is not a missing-sample gap. Fixed crop PSNR and chroma proxy are diagnostics, not calibrated colour fidelity. Host CPU is not goggles latency."}
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
+        for std in ("NTSC","PAL"):
+            src=args.synthetic/f"{std.lower()}.iq"
+            ref=ref_crop(args.synthetic/("ntsc-quad.ppm" if std=="NTSC" else "pal-ref.ppm"),640,240 if std=="NTSC" else 288)
+            png(out/f"{std.lower()}-reference.png",ref)
+            for mode in ("original","awgn20","awgn10","mute1","mute4","mute6"):
+                tmp=work/"stress.iq"
+                clips=stress(src,tmp,mode,15360000)
+                dst=out/f"{std.lower()}-{mode}.ppm"
+                r=decode(args.baseline,tmp,15360000,1,0,8192,std,dst)
+                im=read_pnm(dst);r.update(score(ref,im))
+                png(dst.with_suffix(".png"),im);dst.unlink();tmp.unlink()
+                check_synthetic(std, mode, r)
+                synthetic.append({"standard":std,"case":mode,"added_noise_clipped_values":clips,"metrics":r})
+    report={"schema":2,"real_capture_source":m["source"],"source_commit":m["commit"],"capture_license":m["license"],"attribution":m["attribution"],"real":rows,"synthetic":synthetic,"limitations":"Real inputs are partial fields, no pixel ground truth. Snapshot grayscale and baseline RGB have different row counters; no direct PSNR or quality ranking. Synthetic added AWGN is relative to already noisy input, mute preserves timing and is not a missing-sample gap. Fixed crop PSNR and chroma proxy are diagnostics, not calibrated colour fidelity. Host CPU is not goggles latency."}
     (out/"report.json").write_text(json.dumps(report,indent=2)+"\n")
     (out/"ATTRIBUTION.txt").write_text(m["attribution"]+"\nhttps://github.com/"+m["source"]+"/tree/"+m["commit"]+"/demod/data\nCC BY 4.0: https://creativecommons.org/licenses/by/4.0/\nDecoded/converted images derived from the recordings; synthetic inputs generated by djAI and OpenDJI host tests. No binaries or raw IQ redistributed.\n")
     for r in rows:print("REAL",json.dumps(r))

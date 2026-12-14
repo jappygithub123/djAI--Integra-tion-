@@ -1,3 +1,34 @@
+# Goggles Integra · Research 0.5.1
+
+**ZV901 research only.** No native analog reception has been demonstrated on
+Integra here. The app identifies the model and build on request over an already
+authorized ADB connection. It refuses ambiguous or changing connections. The
+research installer and RAM launcher cannot deploy, recover or uninstall.
+The other inherited low-level G3/N3 tools are reference material and must not
+be run on Integra. No device or firmware changes are required for these tests.
+
+### Start here
+
+- [Research status and evidence](findings/integra/RESEARCH.md) · [Device atlas](research/atlas/README.md)
+- [Decoder measurements](research/lab/COMPARISON.md) · [Recorded signal tests](research/lab/README.md)
+- [Pinned project sources](research/README.md) · [Research changes](research/CHANGELOG.md)
+
+From the repository root with Python 3.11+, a C compiler and Git, run the offline checks locally.
+
+```sh
+python3 installer/installer.py --selftest
+python3 -m unittest discover -s research/tests -v
+python3 research/verify_checkout.py --metadata-only
+```
+
+For optional read-only identification, launch `python3 installer/djai_installer.py`
+and click **Read model and firmware**, or use `python3 installer/installer.py --status`.
+These commands require an existing authorized ADB transport for identification.
+Stock USB display support is a separate question.
+
+<details>
+<summary>Archived Goggles 3 README · upstream downloads and instructions do not apply to Integra</summary>
+
 <div align="center">
 
 # djAI
@@ -295,3 +326,5 @@ djAI is **open source under the MIT License** — see [`LICENSE`](./LICENSE) and
 Please keep the attribution chain intact and credit `yi5` and `LAP87` for the core project.
 
 The djAI app additionally bundles **toolya** (© grom-labs, **AGPL-3.0**). Its licence and notice are inside the app (`installer/licenses/`), and the complete corresponding source is published at **https://github.com/SkinyShark/toolya**.
+
+</details>
